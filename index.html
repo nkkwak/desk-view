@@ -295,11 +295,14 @@ function renderButtons(btns){
       {group: b.label, img: b.img, color: b.color, ...s, img: s.img || b.img}));
     else keys.push({group: "App", ...b});
   });
-  document.getElementById("grid").innerHTML = keys.map(k=>
-    `<a class="skey${k.primary?" primary":""}" style="--kc:${k.color||"#31507e"}" href="${k.url}">
+  document.getElementById("grid").innerHTML = keys.map(k=>{
+    const isPath = /^(\\\\|[A-Za-z]:\\)/.test(k.url);
+    return `<a class="skey${k.primary?" primary":""}" style="--kc:${k.color||"#31507e"}"
+     href="${isPath ? "#" : k.url}"${isPath ? ` data-url="${k.url}"` : ""}>
      ${k.img ? `<img class="kic" src="${k.img}" alt="">` : ""}
      <span class="kgrp">${k.group}</span>
-     <span class="klb">${k.label}</span></a>`).join("");
+     <span class="klb">${k.label}</span></a>`;
+  }).join("");
 }
 if (window.EMBEDDED_BUTTONS) renderButtons(window.EMBEDDED_BUTTONS);
 else if (!gistId()) {
@@ -335,14 +338,23 @@ async function sendToPC(url){
     toast(r.ok ? "PC로 전송됨" : `전송 실패 (${r.status})`);
   } catch(e) { toast("전송 실패"); }
 }
+// 버튼 클릭 처리 — 원격 모드면 PC로 전송, 로컬 모드에서 경로 키는 안내만
+document.getElementById("grid").addEventListener("click", ev => {
+  const a = ev.target.closest("a");
+  if (!a) return;
+  const u = a.dataset.url || a.href;
+  if (CMD_ID && CMD_TOKEN) {
+    ev.preventDefault();
+    sendToPC(u);
+    return;
+  }
+  if (a.dataset.url) {
+    ev.preventDefault();
+    toast("PC 원격 모드에서만 열 수 있음");
+  }
+});
 if (CMD_ID && CMD_TOKEN) {
   document.querySelector(".deck h2").textContent = "Launcher → PC";
-  document.getElementById("grid").addEventListener("click", ev => {
-    const a = ev.target.closest("a");
-    if (!a) return;
-    ev.preventDefault();
-    sendToPC(a.href);
-  });
 }
 
 async function load(){
