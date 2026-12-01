@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Desk</title>
+<style>
+  :root{
+    --bg:#0b0d12; --card:#151924; --line:#232a3a;
+    --tx:#f2f5fa; --dim:#aab6cc; --mut:#7c879d; --acc:#6cb2ff; --ok:#4ade80; --warn:#fbbf24;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:var(--bg);color:var(--tx);
+    font-family:-apple-system,"SF Pro Display","Segoe UI",sans-serif;
+    overflow:hidden;user-select:none;-webkit-user-select:none}
+  #rail{display:flex;height:100%;width:100%;overflow-x:auto;overflow-y:hidden;
+    scroll-snap-type:x mandatory;scrollbar-width:none}
+  #rail::-webkit-scrollbar{display:none}
+  .panel{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;
+    padding:max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+            max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left))}
+
+  /* ---------- Panel 1 : dashboard ---------- */
+  .dash{display:grid;grid-template-columns:1.1fr 1.3fr 1.2fr;grid-template-rows:100%;gap:10px}
+  .col{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:12px 14px;min-height:0;overflow:hidden}
+  .card h3{font-size:13px;font-weight:700;color:var(--dim);letter-spacing:.08em;
+    text-transform:uppercase;margin-bottom:8px}
+
+  #clk{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.05}
+  #clk small{font-size:19px;color:var(--dim);font-weight:500}
+  #date{font-size:14px;color:var(--dim);margin-top:2px}
+  .clockcard{flex:none;padding-top:10px;padding-bottom:10px}
+
+  #cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center;
+    font-size:12px;font-variant-numeric:tabular-nums}
+  #cal .cd{padding:2px 0;border-radius:6px}
+  #cal .hd{color:var(--mut);font-size:10px;font-weight:700}
+  #cal .sun{color:#f98a8a}
+  #cal .sat{color:#7cb6ff}
+  #cal .out{visibility:hidden}
+  #cal .today{background:var(--acc);color:#08101e;font-weight:700}
+
+  #prem{font-size:40px;font-weight:700;color:var(--acc);line-height:1}
+  #prem small{font-size:13px;color:var(--dim);font-weight:500;margin-left:4px}
+  .mrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+  .mname{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+  .mbar{flex:1;min-width:30px;height:6px;background:#202637;border-radius:3px;overflow:hidden}
+  .mbar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+  .mval{width:36px;text-align:right;font-variant-numeric:tabular-nums}
+
+  .week{display:flex;align-items:flex-end;gap:6px;height:56px;margin-top:4px}
+  .wb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end}
+  .wb i{display:block;width:100%;background:#31507e;border-radius:3px 3px 0 0;min-height:2px}
+  .wb.today i{background:var(--acc)}
+  .wb b{font-size:10px;color:var(--dim);font-weight:600}
+
+  #adoline{font-size:14px;line-height:1.55;overflow-wrap:break-word}
+  #adoline b{color:var(--ok)}
+  .srow{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .srow:last-child{border-bottom:0}
+  .srow time{color:var(--acc);font-variant-numeric:tabular-nums;font-weight:700}
+  #upd{position:fixed;right:14px;bottom:8px;font-size:10px;color:var(--mut)}
+
+  /* ---------- Panel 2 : deck(런처) ---------- */
+  .deck{display:flex;flex-direction:column;gap:10px}
+  .deck h2{font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+  #grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:10px}
+  .key{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    text-decoration:none;color:var(--tx);padding:8px;
+    border-bottom:3px solid var(--kc,#31507e)}
+  .key:active{transform:scale(.96);background:#1b2131}
+  .key .ic{font-size:40px;line-height:1}
+  .key img.ic{width:52px;height:52px}
+  .key .lb{font-size:14px;font-weight:600;color:var(--tx);text-align:center;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+  .key .subs{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;justify-content:center}
+  .key .sub{padding:5px 14px;border-radius:10px;background:#222a3d;border:1px solid #2e3850;
+    color:var(--tx);text-decoration:none;font-size:13px;font-weight:600}
+  .key .sub:active{background:#31507e}
+
+  /* ---------- Panel 3 : dock ---------- */
+  .dock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+  #dclk{font-size:150px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;
+    letter-spacing:-.02em}
+  #ddate{font-size:20px;color:var(--dim)}
+  #dprem{font-size:14px;color:#56617a;margin-top:10px}
+
+  .dots{position:fixed;left:50%;transform:translateX(-50%);bottom:6px;display:flex;gap:6px}
+  .dots i{width:6px;height:6px;border-radius:50%;background:#333c52}
+  .dots i.on{background:var(--dim)}
+
+  /* ---------- Galaxy Tab S7 FE (1280x800) 등 큰 화면 ---------- */
+  @media (min-width:1000px){
+    .panel{padding:22px 26px}
+    .dash{gap:16px}
+    .col{gap:16px}
+    .card{border-radius:18px;padding:18px 22px}
+    .card h3{font-size:17px;margin-bottom:12px}
+    #clk{font-size:84px}
+    #clk small{font-size:34px}
+    #date{font-size:22px;margin-top:6px}
+    #cal{font-size:19px;gap:4px}
+    #cal .cd{padding:6px 0;border-radius:10px}
+    #cal .hd{font-size:14px}
+    #prem{font-size:72px}
+    #prem small{font-size:20px}
+    .mrow{font-size:18px;gap:12px;margin-top:13px}
+    .mname{width:190px}
+    .mbar{height:9px}
+    .mval{width:58px}
+    .week{height:110px;gap:10px}
+    .wb b{font-size:14px}
+    #adoline{font-size:19px}
+    .srow{font-size:21px;padding:11px 0;gap:14px}
+    .deck{gap:16px}
+    .deck h2{font-size:16px}
+    #grid{gap:16px}
+    .key{border-radius:22px;gap:12px;border-bottom-width:4px}
+    .key img.ic{width:84px;height:84px}
+    .key .ic{font-size:64px}
+    .key .lb{font-size:20px}
+    .key .subs{gap:12px;margin-top:8px}
+    .key .sub{padding:10px 26px;border-radius:14px;font-size:19px}
+    #dclk{font-size:260px}
+    #ddate{font-size:34px}
+    #dprem{font-size:22px;margin-top:16px}
+    #upd{font-size:13px;right:20px;bottom:12px}
+  }
+</style>
+</head>
+<body>
+<div id="rail">
+  <section class="panel dash">
+    <div class="col">
+      <div class="card clockcard">
+        <div id="clk">--:--<small>--</small></div>
+        <div id="date">-</div>
+      </div>
+      <div class="card" style="flex:1">
+        <h3 id="caltitle">Calendar</h3>
+        <div id="cal"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" style="flex:1">
+        <h3>Copilot Usage · Today</h3>
+        <div id="prem">-<small>premium req</small></div>
+        <div id="models"></div>
+      </div>
+      <div class="card">
+        <h3>Weekly Premium</h3>
+        <div class="week" id="week"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>ADO Sprint <span id="iter">-</span></h3>
+        <div id="adoline">-</div>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Today's Schedule</h3>
+        <div id="sched"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel deck">
+    <h2>Launcher</h2>
+    <div id="grid"></div>
+  </section>
+
+  <section class="panel dock">
+    <div id="dclk">--:--</div>
+    <div id="ddate">-</div>
+    <div id="dprem"></div>
+  </section>
+</div>
+<div class="dots"><i class="on"></i><i></i><i></i></div>
+<div id="upd"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const GIST_USER = "nkkwak";
+function gistId(){ const m = location.hash.match(/g=([0-9a-f]+)/i); return m ? m[1] : null; }
+const WD = ["일","월","화","수","목","금","토"];
+
+function tick(){
+  const n = new Date();
+  const hh = String(n.getHours()).padStart(2,"0");
+  const mm = String(n.getMinutes()).padStart(2,"0");
+  const ss = String(n.getSeconds()).padStart(2,"0");
+  $("clk").innerHTML = `${hh}:${mm}<small>:${ss}</small>`;
+  $("dclk").textContent = `${hh}:${mm}`;
+  const d = `${n.getMonth()+1}월 ${n.getDate()}일 (${WD[n.getDay()]})`;
+  $("date").textContent = d; $("ddate").textContent = d;
+}
+setInterval(tick, 1000); tick();
+
+const MONTHS = ["January","February","March","April","May","June",
+                "July","August","September","October","November","December"];
+function buildCal(){
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+  document.getElementById("caltitle").textContent = `${MONTHS[m]} ${y}`;
+  const first = new Date(y, m, 1).getDay();
+  const last = new Date(y, m + 1, 0).getDate();
+  let html = ["S","M","T","W","T","F","S"].map((h,i) =>
+    `<span class="cd hd${i===0?" sun":i===6?" sat":""}">${h}</span>`).join("");
+  for (let i = 0; i < first; i++) html += `<span class="cd out">0</span>`;
+  for (let d = 1; d <= last; d++) {
+    const wd = (first + d - 1) % 7;
+    const cls = d === n.getDate() ? "today" : wd === 0 ? "sun" : wd === 6 ? "sat" : "";
+    html += `<span class="cd ${cls}">${d}</span>`;
+  }
+  document.getElementById("cal").innerHTML = html;
+}
+buildCal();
+setInterval(buildCal, 60*60*1000);
+
+function render(d){
+  const u = d.usage;
+  if(u){
+    $("prem").innerHTML = `${Math.round(u.today.premium)}<small>premium req</small>`;
+    $("dprem").textContent = `${Math.round(u.today.premium)} premium req today`;
+    const max = Math.max(...u.today.models.map(m=>m.premium), 1);
+    $("models").innerHTML = u.today.models.slice(0,5).map(m=>
+      `<div class="mrow"><span class="mname">${m.model}</span>
+       <span class="mbar"><i style="width:${m.premium/max*100}%"></i></span>
+       <span class="mval">${Math.round(m.premium)}</span></div>`).join("");
+    const wmax = Math.max(...u.days.map(x=>x.premium), 1);
+    $("week").innerHTML = u.days.map((x,i)=>
+      `<span class="wb${i===u.days.length-1?" today":""}">
+       <i style="height:${Math.max(x.premium/wmax*100,3)}%"></i>
+       <b>${+x.date.slice(8)}</b></span>`).join("");
+  }
+  if(d.ado && d.ado.iteration){
+    $("iter").textContent = d.ado.iteration;
+    const st = Object.entries(d.ado.byState).map(([s,n])=>`${s} ${n}`).join(" · ");
+    $("adoline").innerHTML = `my items <b>${d.ado.total}</b> · done ${d.ado.done}<br>${st}`;
+  }
+  $("sched").innerHTML = (d.schedule||[]).map(s=>
+    `<div class="srow"><time>${s.time||""}</time><span>${s.title}</span></div>`).join("")
+    || `<div class="srow"><span style="color:var(--mut)">no schedule</span></div>`;
+  $("upd").textContent = `updated ${d.updated}`;
+}
+
+function renderButtons(btns){
+  document.getElementById("grid").innerHTML = btns.map(b=>{
+      const icon = b.img ? `<img class="ic" src="${b.img}" alt="">`
+                         : `<span class="ic">${b.icon||"🔗"}</span>`;
+      if (b.items) {
+        const subs = b.items.map(s=>`<a class="sub" href="${s.url}">${s.label}</a>`).join("");
+        return `<div class="key" style="--kc:${b.color||"#31507e"}">${icon}
+                <span class="lb">${b.label}</span><span class="subs">${subs}</span></div>`;
+      }
+      return `<a class="key" style="--kc:${b.color||"#31507e"}" href="${b.url}">${icon}
+              <span class="lb">${b.label}</span></a>`;
+    }).join("");
+}
+if (window.EMBEDDED_BUTTONS) renderButtons(window.EMBEDDED_BUTTONS);
+else if (!gistId()) {
+  fetch(`buttons.json?t=${Date.now()}`, {cache:"no-store"})
+    .then(r=>r.json()).then(renderButtons).catch(()=>{});
+}
+
+async function load(){
+  if (window.EMBEDDED_DATA) {
+    render(window.EMBEDDED_DATA);
+    $("upd").textContent = `updated ${window.EMBEDDED_DATA.updated} (OneDrive · 다시 열면 갱신)`;
+    return;
+  }
+  const gid = gistId();
+  const url = gid
+    ? `https://gist.githubusercontent.com/${GIST_USER}/${gid}/raw/data.json`
+    : "data.json";
+  try{
+    const r = await fetch(`${url}?t=${Date.now()}`, {cache:"no-store"});
+    const d = await r.json();
+    render(d);
+    if (gid && d.buttons) renderButtons(d.buttons);
+  }catch(e){ $("upd").textContent = "update failed"; }
+}
+load();
+if (!window.EMBEDDED_DATA) {
+  setInterval(load, 5*60*1000);
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) load(); });
+}
+
+// 화면 꺼짐 방지 (iOS Safari 16.4+)
+async function wake(){ try{ await navigator.wakeLock.request("screen"); }catch(e){} }
+wake();
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) wake(); });
+document.addEventListener("click", wake, {once:true});
+
+// 패널 인디케이터 + 현재 패널 기억(주소 # — Gist ID 유지)
+document.getElementById("rail").addEventListener("scroll", ()=>{
+  const p = Math.round(document.getElementById("rail").scrollLeft / innerWidth);
+  document.querySelectorAll(".dots i").forEach((el,i)=>el.classList.toggle("on", i===p));
+  const gid = gistId();
+  try { history.replaceState(null, "", `#${gid ? `g=${gid}&` : ""}p${p}`); } catch(e) {}
+});
+// 재읽기 후 보던 패널 복원
+const mp = location.hash.match(/p(\d)$/);
+if (mp) {
+  const r = document.getElementById("rail");
+  requestAnimationFrame(()=>r.scrollTo({left: r.clientWidth * (+mp[1]), behavior: "instant"}));
+}
+// OneDrive 등 내장 사본으로 열린 경우 10분마다 재읽기 —
+// 열어 준 앱이 동기화된 내용을 다시 주는 기기면 자동 갱신됨
+if (window.EMBEDDED_DATA) {
+  setInterval(()=>location.reload(), 10*60*1000);
+}
+</script>
+</body>
+</html>
