@@ -83,11 +83,11 @@
   .key .kmain{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
   .key .subs{flex:1;min-width:0;display:grid;grid-auto-flow:column;
     grid-template-rows:repeat(var(--rows,3),1fr);grid-auto-columns:minmax(0,1fr);
-    gap:8px;align-content:center}
+    gap:6px;align-content:center}
   .key .sub{display:flex;align-items:center;justify-content:center;min-width:0;
-    height:30px;padding:0 6px;border-radius:10px;overflow:hidden;white-space:nowrap;
+    height:26px;padding:0 6px;border-radius:9px;overflow:hidden;white-space:nowrap;
     background:#222a3d;border:1px solid #2e3850;
-    color:var(--tx);text-decoration:none;font-size:13px;font-weight:600}
+    color:var(--tx);text-decoration:none;font-size:12px;font-weight:600}
   .key .sub:active{background:#31507e}
   .key .sub.primary{background:var(--acc);border-color:transparent;color:#08101e;font-weight:700}
 
@@ -132,8 +132,8 @@
     .key img.ic{width:56px;height:56px}
     .key .ic{font-size:44px}
     .key .lb{font-size:16px}
-    .key .subs{gap:10px}
-    .key .sub{height:40px;padding:0 8px;border-radius:12px;font-size:16px}
+    .key .subs{gap:8px}
+    .key .sub{height:36px;padding:0 8px;border-radius:11px;font-size:15px}
     #dclk{font-size:260px}
     #ddate{font-size:34px}
     #dprem{font-size:22px;margin-top:16px}
@@ -285,7 +285,7 @@ function renderButtons(btns){
       const icon = b.img ? `<img class="ic" src="${b.img}" alt="">`
                          : `<span class="ic">${b.icon||"🔗"}</span>`;
       if (b.items) {
-        const rows = b.items.length <= 3 ? b.items.length : Math.ceil(b.items.length / 2);
+        const rows = b.items.length;
         const subs = b.items.map(s=>`<a class="sub${s.primary?" primary":""}" href="${s.url}">${s.label}</a>`).join("");
         return `<div class="key group" style="--kc:${b.color||"#31507e"}">
                 <span class="kmain">${icon}<span class="lb">${b.label}</span></span>
