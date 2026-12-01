@@ -66,30 +66,23 @@
   .srow time{color:var(--acc);font-variant-numeric:tabular-nums;font-weight:700}
   #upd{position:fixed;right:14px;bottom:8px;font-size:10px;color:var(--mut)}
 
-  /* ---------- Panel 2 : deck(런처) ---------- */
+  /* ---------- Panel 2 : deck(런처, 터치 조작 전제) ---------- */
   .deck{display:flex;flex-direction:column;gap:10px}
   .deck h2{font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
-  #grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}
-  .key{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-    background:var(--card);border:1px solid var(--line);border-radius:16px;
-    text-decoration:none;color:var(--tx);padding:8px;min-width:0;
-    border-bottom:3px solid var(--kc,#31507e)}
-  .key:active{transform:scale(.96);background:#1b2131}
-  .key .ic{font-size:40px;line-height:1}
-  .key img.ic{width:52px;height:52px}
-  .key .lb{font-size:14px;font-weight:600;color:var(--tx);text-align:center;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-  .key.group{flex-direction:row;justify-content:center;gap:12px;padding:8px 12px}
-  .key .kmain{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-  .key .subs{flex:1;min-width:0;display:grid;grid-auto-flow:column;
-    grid-template-rows:repeat(var(--rows,3),1fr);grid-auto-columns:minmax(0,1fr);
-    gap:6px;align-content:center}
-  .key .sub{display:flex;align-items:center;justify-content:center;min-width:0;
-    height:26px;padding:0 6px;border-radius:9px;overflow:hidden;white-space:nowrap;
-    background:#222a3d;border:1px solid #2e3850;
-    color:var(--tx);text-decoration:none;font-size:12px;font-weight:600}
-  .key .sub:active{background:#31507e}
-  .key .sub.primary{background:var(--acc);border-color:transparent;color:#08101e;font-weight:700}
+  #grid{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;min-height:0}
+  .dcol{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+  .colhead{display:flex;align-items:center;justify-content:center;gap:8px;
+    color:var(--dim);font-weight:700;font-size:12px;letter-spacing:.05em;
+    text-transform:uppercase;padding:2px 0;flex:none}
+  .colhead img{width:22px;height:22px}
+  .big{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;
+    min-height:44px;padding:0 10px;min-width:0;
+    background:var(--card);border:1px solid var(--line);border-left:4px solid var(--kc,#31507e);
+    border-radius:14px;color:var(--tx);text-decoration:none;
+    font-size:15px;font-weight:700;overflow:hidden;white-space:nowrap}
+  .big:active{transform:scale(.97);background:#1b2131}
+  .big.primary{background:var(--acc);border-color:transparent;color:#08101e}
+  .big img.bic{width:24px;height:24px;flex:none}
 
   /* ---------- Panel 3 : dock ---------- */
   .dock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
@@ -127,13 +120,12 @@
     .srow{font-size:21px;padding:11px 0;gap:14px}
     .deck{gap:12px}
     .deck h2{font-size:15px}
-    #grid{gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
-    .key{border-radius:18px;gap:8px;border-bottom-width:4px}
-    .key img.ic{width:56px;height:56px}
-    .key .ic{font-size:44px}
-    .key .lb{font-size:16px}
-    .key .subs{gap:8px}
-    .key .sub{height:36px;padding:0 8px;border-radius:11px;font-size:15px}
+    #grid{gap:14px}
+    .dcol{gap:12px}
+    .colhead{font-size:15px;gap:10px}
+    .colhead img{width:28px;height:28px}
+    .big{font-size:21px;border-radius:18px;border-left-width:5px;gap:14px}
+    .big img.bic{width:34px;height:34px}
     #dclk{font-size:260px}
     #ddate{font-size:34px}
     #dprem{font-size:22px;margin-top:16px}
@@ -281,19 +273,22 @@ function render(d){
 }
 
 function renderButtons(btns){
-  document.getElementById("grid").innerHTML = btns.map(b=>{
-      const icon = b.img ? `<img class="ic" src="${b.img}" alt="">`
-                         : `<span class="ic">${b.icon||"🔗"}</span>`;
-      if (b.items) {
-        const rows = b.items.length;
-        const subs = b.items.map(s=>`<a class="sub${s.primary?" primary":""}" href="${s.url}">${s.label}</a>`).join("");
-        return `<div class="key group" style="--kc:${b.color||"#31507e"}">
-                <span class="kmain">${icon}<span class="lb">${b.label}</span></span>
-                <span class="subs" style="--rows:${rows}">${subs}</span></div>`;
-      }
-      return `<a class="key" style="--kc:${b.color||"#31507e"}" href="${b.url}">${icon}
-              <span class="lb">${b.label}</span></a>`;
+  const cols = [];
+  let apps = null;
+  btns.forEach(b=>{
+    if (b.items) { cols.push(b); return; }
+    if (!apps) { apps = {label: "Apps", single: true, items: []}; cols.push(apps); }
+    apps.items.push(b);
+  });
+  document.getElementById("grid").innerHTML = cols.map(col=>{
+    const head = `<div class="colhead">${col.img && !col.single ? `<img src="${col.img}" alt="">` : ""}<span>${col.label}</span></div>`;
+    const body = col.items.map(s=>{
+      const ic = s.img ? `<img class="bic" src="${s.img}" alt="">` : "";
+      return `<a class="big${s.primary?" primary":""}" style="--kc:${s.color||col.color||"#31507e"}"
+              href="${s.url}">${ic}<span>${s.label}</span></a>`;
     }).join("");
+    return `<div class="dcol">${head}${body}</div>`;
+  }).join("");
 }
 if (window.EMBEDDED_BUTTONS) renderButtons(window.EMBEDDED_BUTTONS);
 else if (!gistId()) {
