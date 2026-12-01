@@ -82,6 +82,7 @@
   .key .sub{padding:5px 14px;border-radius:10px;background:#222a3d;border:1px solid #2e3850;
     color:var(--tx);text-decoration:none;font-size:13px;font-weight:600}
   .key .sub:active{background:#31507e}
+  .key .sub.primary{background:var(--acc);border-color:transparent;color:#08101e;font-weight:700}
 
   /* ---------- Panel 3 : dock ---------- */
   .dock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
@@ -255,7 +256,7 @@ function renderButtons(btns){
       const icon = b.img ? `<img class="ic" src="${b.img}" alt="">`
                          : `<span class="ic">${b.icon||"🔗"}</span>`;
       if (b.items) {
-        const subs = b.items.map(s=>`<a class="sub" href="${s.url}">${s.label}</a>`).join("");
+        const subs = b.items.map(s=>`<a class="sub${s.primary?" primary":""}" href="${s.url}">${s.label}</a>`).join("");
         return `<div class="key" style="--kc:${b.color||"#31507e"}">${icon}
                 <span class="lb">${b.label}</span><span class="subs">${subs}</span></div>`;
       }
