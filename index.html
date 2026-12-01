@@ -41,6 +41,7 @@
   #cal .hd{color:var(--mut);font-size:10px;font-weight:700;cursor:default}
   #cal .sun{color:#f98a8a}
   #cal .sat{color:#7cb6ff}
+  #cal .hol{color:#f87171;font-weight:700}
   #cal .out{visibility:hidden}
   #cal .today{background:var(--acc);color:#08101e;font-weight:700}
   #cal .sel{box-shadow:inset 0 0 0 2px var(--acc)}
@@ -209,6 +210,7 @@ setInterval(tick, 1000); tick();
 const MONTHS = ["January","February","March","April","May","June",
                 "July","August","September","October","November","December"];
 let SEL_DATE = null, SCHED_DAYS = null, LAST_DATA = null;
+let HOLS = new Set(), ABSN = {};
 const dstr = (y,m,d) => `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
 function buildCal(){
   const n = new Date(), y = n.getFullYear(), m = n.getMonth();
@@ -222,9 +224,16 @@ function buildCal(){
   for (let d = 1; d <= last; d++) {
     const wd = (first + d - 1) % 7;
     const ds = dstr(y, m, d);
-    let cls = d === n.getDate() ? "today" : wd === 0 ? "sun" : wd === 6 ? "sat" : "";
+    let cls = d === n.getDate() ? "today"
+            : HOLS.has(ds) ? "hol"
+            : wd === 0 ? "sun" : wd === 6 ? "sat" : "";
     if (ds === SEL_DATE) cls += " sel";
-    html += `<span class="cd ${cls}" data-d="${ds}">${d}</span>`;
+    // 부재 비율만큼 아래에서 위로 색칠 (오늘 칸은 오늘 강조 유지)
+    const frac = ABSN[ds] || 0;
+    const fill = (frac > 0 && d !== n.getDate())
+      ? ` style="background:linear-gradient(to top, rgba(251,191,36,.42) ${Math.round(frac*100)}%, transparent ${Math.round(frac*100)}%)"`
+      : "";
+    html += `<span class="cd ${cls}" data-d="${ds}"${fill}>${d}</span>`;
   }
   document.getElementById("cal").innerHTML = html;
 }
@@ -272,6 +281,9 @@ function render(d){
   }
   LAST_DATA = d;
   SCHED_DAYS = d.scheduleDays || null;
+  HOLS = new Set(d.holidays || []);
+  ABSN = d.absence || {};
+  buildCal();
   showSched();
   $("upd").textContent = `updated ${d.updated}`;
 }
