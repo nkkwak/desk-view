@@ -61,9 +61,13 @@
 
   #adoline{font-size:14px;line-height:1.55;overflow-wrap:break-word}
   #adoline b{color:var(--ok)}
-  .srow{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .srow{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);
+    font-size:14px;align-items:baseline}
   .srow:last-child{border-bottom:0}
-  .srow time{color:var(--acc);font-variant-numeric:tabular-nums;font-weight:700}
+  .srow time{color:var(--acc);font-variant-numeric:tabular-nums;font-weight:700;flex:none}
+  .srow .st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .srow .sloc{flex:none;max-width:38%;color:var(--mut);font-size:11px;text-align:right;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #upd{position:fixed;right:14px;bottom:8px;font-size:10px;color:var(--mut)}
 
   /* ---------- Panel 2 : deck(스트림덱형, 터치 조작 전제) ---------- */
@@ -116,7 +120,8 @@
     .week{height:110px;gap:10px}
     .wb b{font-size:14px}
     #adoline{font-size:19px}
-    .srow{font-size:21px;padding:11px 0;gap:14px}
+    .srow{font-size:17px;padding:10px 0;gap:12px}
+    .srow .sloc{font-size:13px}
     .deck{gap:12px}
     .deck h2{font-size:15px}
     #grid{gap:16px}
@@ -239,7 +244,8 @@ function showSched(){
   const list = SCHED_DAYS ? (SCHED_DAYS[SEL_DATE] || [])
                           : ((LAST_DATA && LAST_DATA.schedule) || []);
   $("sched").innerHTML = list.map(s=>
-    `<div class="srow"><time>${s.time||""}</time><span>${s.title}</span></div>`).join("")
+    `<div class="srow"><time>${s.time||""}</time><span class="st">${s.title}</span>${
+      s.loc ? `<span class="sloc">${s.loc}</span>` : ""}</div>`).join("")
     || `<div class="srow"><span style="color:var(--mut)">no schedule</span></div>`;
 }
 
