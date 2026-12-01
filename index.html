@@ -37,12 +37,13 @@
 
   #cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center;
     font-size:12px;font-variant-numeric:tabular-nums}
-  #cal .cd{padding:2px 0;border-radius:6px}
-  #cal .hd{color:var(--mut);font-size:10px;font-weight:700}
+  #cal .cd{padding:2px 0;border-radius:6px;cursor:pointer}
+  #cal .hd{color:var(--mut);font-size:10px;font-weight:700;cursor:default}
   #cal .sun{color:#f98a8a}
   #cal .sat{color:#7cb6ff}
   #cal .out{visibility:hidden}
   #cal .today{background:var(--acc);color:#08101e;font-weight:700}
+  #cal .sel{box-shadow:inset 0 0 0 2px var(--acc)}
 
   #prem{font-size:40px;font-weight:700;color:var(--acc);line-height:1}
   #prem small{font-size:13px;color:var(--dim);font-weight:500;margin-left:4px}
@@ -78,8 +79,13 @@
   .key img.ic{width:52px;height:52px}
   .key .lb{font-size:14px;font-weight:600;color:var(--tx);text-align:center;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-  .key .subs{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;justify-content:center}
-  .key .sub{padding:5px 14px;border-radius:10px;background:#222a3d;border:1px solid #2e3850;
+  .key.group{flex-direction:row;justify-content:space-evenly;gap:12px;padding:8px 12px}
+  .key .kmain{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+  .key .subs{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,3),1fr);
+    grid-auto-columns:1fr;gap:8px;align-content:center}
+  .key .sub{display:flex;align-items:center;justify-content:center;
+    min-width:86px;height:30px;padding:0 12px;border-radius:10px;
+    background:#222a3d;border:1px solid #2e3850;
     color:var(--tx);text-decoration:none;font-size:13px;font-weight:600}
   .key .sub:active{background:#31507e}
   .key .sub.primary{background:var(--acc);border-color:transparent;color:#08101e;font-weight:700}
@@ -118,15 +124,15 @@
     .wb b{font-size:14px}
     #adoline{font-size:19px}
     .srow{font-size:21px;padding:11px 0;gap:14px}
-    .deck{gap:16px}
-    .deck h2{font-size:16px}
-    #grid{gap:16px}
-    .key{border-radius:22px;gap:12px;border-bottom-width:4px}
-    .key img.ic{width:84px;height:84px}
-    .key .ic{font-size:64px}
-    .key .lb{font-size:20px}
-    .key .subs{gap:12px;margin-top:8px}
-    .key .sub{padding:10px 26px;border-radius:14px;font-size:19px}
+    .deck{gap:12px}
+    .deck h2{font-size:15px}
+    #grid{gap:12px;grid-template-columns:repeat(4,1fr)}
+    .key{border-radius:18px;gap:8px;border-bottom-width:4px}
+    .key img.ic{width:56px;height:56px}
+    .key .ic{font-size:44px}
+    .key .lb{font-size:16px}
+    .key .subs{gap:10px}
+    .key .sub{min-width:100px;height:40px;padding:0 10px;border-radius:12px;font-size:16px}
     #dclk{font-size:260px}
     #ddate{font-size:34px}
     #dprem{font-size:22px;margin-top:16px}
@@ -160,11 +166,11 @@
     </div>
     <div class="col">
       <div class="card">
-        <h3>ADO Sprint <span id="iter">-</span></h3>
+        <h3>ADO · <span id="iter">-</span></h3>
         <div id="adoline">-</div>
       </div>
       <div class="card" style="flex:1">
-        <h3>Today's Schedule</h3>
+        <h3 id="schedtitle">Schedule</h3>
         <div id="sched"></div>
       </div>
     </div>
@@ -206,8 +212,11 @@ setInterval(tick, 1000); tick();
 
 const MONTHS = ["January","February","March","April","May","June",
                 "July","August","September","October","November","December"];
+let SEL_DATE = null, SCHED_DAYS = null, LAST_DATA = null;
+const dstr = (y,m,d) => `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
 function buildCal(){
   const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+  if (!SEL_DATE) SEL_DATE = dstr(y, m, n.getDate());
   document.getElementById("caltitle").textContent = `${MONTHS[m]} ${y}`;
   const first = new Date(y, m, 1).getDay();
   const last = new Date(y, m + 1, 0).getDate();
@@ -216,13 +225,32 @@ function buildCal(){
   for (let i = 0; i < first; i++) html += `<span class="cd out">0</span>`;
   for (let d = 1; d <= last; d++) {
     const wd = (first + d - 1) % 7;
-    const cls = d === n.getDate() ? "today" : wd === 0 ? "sun" : wd === 6 ? "sat" : "";
-    html += `<span class="cd ${cls}">${d}</span>`;
+    const ds = dstr(y, m, d);
+    let cls = d === n.getDate() ? "today" : wd === 0 ? "sun" : wd === 6 ? "sat" : "";
+    if (ds === SEL_DATE) cls += " sel";
+    html += `<span class="cd ${cls}" data-d="${ds}">${d}</span>`;
   }
   document.getElementById("cal").innerHTML = html;
 }
 buildCal();
 setInterval(buildCal, 60*60*1000);
+document.getElementById("cal").addEventListener("click", ev => {
+  const c = ev.target.closest(".cd[data-d]");
+  if (!c) return;
+  SEL_DATE = c.dataset.d;
+  buildCal();
+  showSched();
+});
+
+function showSched(){
+  const parts = (SEL_DATE || "").split("-");
+  if (parts.length === 3) $("schedtitle").textContent = `${+parts[1]}/${+parts[2]} Schedule`;
+  const list = SCHED_DAYS ? (SCHED_DAYS[SEL_DATE] || [])
+                          : ((LAST_DATA && LAST_DATA.schedule) || []);
+  $("sched").innerHTML = list.map(s=>
+    `<div class="srow"><time>${s.time||""}</time><span>${s.title}</span></div>`).join("")
+    || `<div class="srow"><span style="color:var(--mut)">no schedule</span></div>`;
+}
 
 function render(d){
   const u = d.usage;
@@ -245,9 +273,9 @@ function render(d){
     const st = Object.entries(d.ado.byState).map(([s,n])=>`${s} ${n}`).join(" · ");
     $("adoline").innerHTML = `my items <b>${d.ado.total}</b> · done ${d.ado.done}<br>${st}`;
   }
-  $("sched").innerHTML = (d.schedule||[]).map(s=>
-    `<div class="srow"><time>${s.time||""}</time><span>${s.title}</span></div>`).join("")
-    || `<div class="srow"><span style="color:var(--mut)">no schedule</span></div>`;
+  LAST_DATA = d;
+  SCHED_DAYS = d.scheduleDays || null;
+  showSched();
   $("upd").textContent = `updated ${d.updated}`;
 }
 
@@ -256,9 +284,11 @@ function renderButtons(btns){
       const icon = b.img ? `<img class="ic" src="${b.img}" alt="">`
                          : `<span class="ic">${b.icon||"🔗"}</span>`;
       if (b.items) {
+        const rows = b.items.length <= 3 ? b.items.length : Math.ceil(b.items.length / 2);
         const subs = b.items.map(s=>`<a class="sub${s.primary?" primary":""}" href="${s.url}">${s.label}</a>`).join("");
-        return `<div class="key" style="--kc:${b.color||"#31507e"}">${icon}
-                <span class="lb">${b.label}</span><span class="subs">${subs}</span></div>`;
+        return `<div class="key group" style="--kc:${b.color||"#31507e"}">
+                <span class="kmain">${icon}<span class="lb">${b.label}</span></span>
+                <span class="subs" style="--rows:${rows}">${subs}</span></div>`;
       }
       return `<a class="key" style="--kc:${b.color||"#31507e"}" href="${b.url}">${icon}
               <span class="lb">${b.label}</span></a>`;
