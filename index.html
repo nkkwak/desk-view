@@ -66,23 +66,22 @@
   .srow time{color:var(--acc);font-variant-numeric:tabular-nums;font-weight:700}
   #upd{position:fixed;right:14px;bottom:8px;font-size:10px;color:var(--mut)}
 
-  /* ---------- Panel 2 : deck(런처, 터치 조작 전제) ---------- */
+  /* ---------- Panel 2 : deck(스트림덱형, 터치 조작 전제) ---------- */
   .deck{display:flex;flex-direction:column;gap:10px}
   .deck h2{font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
-  #grid{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;min-height:0}
-  .dcol{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
-  .colhead{display:flex;align-items:center;justify-content:center;gap:8px;
-    color:var(--dim);font-weight:700;font-size:12px;letter-spacing:.05em;
-    text-transform:uppercase;padding:2px 0;flex:none}
-  .colhead img{width:22px;height:22px}
-  .big{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;
-    min-height:44px;padding:0 10px;min-width:0;
-    background:var(--card);border:1px solid var(--line);border-left:4px solid var(--kc,#31507e);
-    border-radius:14px;color:var(--tx);text-decoration:none;
-    font-size:15px;font-weight:700;overflow:hidden;white-space:nowrap}
-  .big:active{transform:scale(.97);background:#1b2131}
-  .big.primary{background:var(--acc);border-color:transparent;color:#08101e}
-  .big img.bic{width:24px;height:24px;flex:none}
+  #grid{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+    gap:10px;align-content:center;min-height:0}
+  .skey{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;min-width:0;padding:4px;overflow:hidden;
+    background:var(--card);border:1px solid var(--line);border-bottom:3px solid var(--kc,#31507e);
+    border-radius:16px;color:var(--tx);text-decoration:none}
+  .skey:active{transform:scale(.93);background:#1b2131}
+  .skey img.kic{width:34%;max-width:48px}
+  .skey .kgrp{font-size:10px;color:var(--mut);letter-spacing:.04em;text-transform:uppercase;
+    white-space:nowrap;overflow:hidden;max-width:94%}
+  .skey .klb{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;max-width:94%}
+  .skey.primary{background:#17365e;border:1px solid var(--acc);border-bottom:3px solid var(--acc)}
+  .skey.primary .klb{color:var(--acc)}
 
   /* ---------- Panel 3 : dock ---------- */
   .dock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
@@ -120,12 +119,11 @@
     .srow{font-size:21px;padding:11px 0;gap:14px}
     .deck{gap:12px}
     .deck h2{font-size:15px}
-    #grid{gap:14px}
-    .dcol{gap:12px}
-    .colhead{font-size:15px;gap:10px}
-    .colhead img{width:28px;height:28px}
-    .big{font-size:21px;border-radius:18px;border-left-width:5px;gap:14px}
-    .big img.bic{width:34px;height:34px}
+    #grid{gap:16px}
+    .skey{border-radius:22px;gap:7px;border-bottom-width:4px}
+    .skey img.kic{max-width:64px}
+    .skey .kgrp{font-size:13px}
+    .skey .klb{font-size:19px}
     #dclk{font-size:260px}
     #ddate{font-size:34px}
     #dprem{font-size:22px;margin-top:16px}
@@ -273,22 +271,17 @@ function render(d){
 }
 
 function renderButtons(btns){
-  const cols = [];
-  let apps = null;
+  const keys = [];
   btns.forEach(b=>{
-    if (b.items) { cols.push(b); return; }
-    if (!apps) { apps = {label: "Apps", single: true, items: []}; cols.push(apps); }
-    apps.items.push(b);
+    if (b.items) b.items.forEach(s=>keys.push(
+      {group: b.label, img: b.img, color: b.color, ...s, img: s.img || b.img}));
+    else keys.push({group: "App", ...b});
   });
-  document.getElementById("grid").innerHTML = cols.map(col=>{
-    const head = `<div class="colhead">${col.img && !col.single ? `<img src="${col.img}" alt="">` : ""}<span>${col.label}</span></div>`;
-    const body = col.items.map(s=>{
-      const ic = s.img ? `<img class="bic" src="${s.img}" alt="">` : "";
-      return `<a class="big${s.primary?" primary":""}" style="--kc:${s.color||col.color||"#31507e"}"
-              href="${s.url}">${ic}<span>${s.label}</span></a>`;
-    }).join("");
-    return `<div class="dcol">${head}${body}</div>`;
-  }).join("");
+  document.getElementById("grid").innerHTML = keys.map(k=>
+    `<a class="skey${k.primary?" primary":""}" style="--kc:${k.color||"#31507e"}" href="${k.url}">
+     ${k.img ? `<img class="kic" src="${k.img}" alt="">` : ""}
+     <span class="kgrp">${k.group}</span>
+     <span class="klb">${k.label}</span></a>`).join("");
 }
 if (window.EMBEDDED_BUTTONS) renderButtons(window.EMBEDDED_BUTTONS);
 else if (!gistId()) {
