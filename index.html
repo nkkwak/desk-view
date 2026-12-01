@@ -69,22 +69,23 @@
   /* ---------- Panel 2 : deck(런처) ---------- */
   .deck{display:flex;flex-direction:column;gap:10px}
   .deck h2{font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
-  #grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:10px}
+  #grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}
   .key{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
     background:var(--card);border:1px solid var(--line);border-radius:16px;
-    text-decoration:none;color:var(--tx);padding:8px;
+    text-decoration:none;color:var(--tx);padding:8px;min-width:0;
     border-bottom:3px solid var(--kc,#31507e)}
   .key:active{transform:scale(.96);background:#1b2131}
   .key .ic{font-size:40px;line-height:1}
   .key img.ic{width:52px;height:52px}
   .key .lb{font-size:14px;font-weight:600;color:var(--tx);text-align:center;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-  .key.group{flex-direction:row;justify-content:space-evenly;gap:12px;padding:8px 12px}
-  .key .kmain{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-  .key .subs{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,3),1fr);
-    grid-auto-columns:1fr;gap:8px;align-content:center}
-  .key .sub{display:flex;align-items:center;justify-content:center;
-    min-width:86px;height:30px;padding:0 12px;border-radius:10px;
+  .key.group{flex-direction:row;justify-content:center;gap:12px;padding:8px 12px}
+  .key .kmain{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+  .key .subs{flex:1;min-width:0;display:grid;grid-auto-flow:column;
+    grid-template-rows:repeat(var(--rows,3),1fr);grid-auto-columns:minmax(0,1fr);
+    gap:8px;align-content:center}
+  .key .sub{display:flex;align-items:center;justify-content:center;min-width:0;
+    height:30px;padding:0 6px;border-radius:10px;overflow:hidden;white-space:nowrap;
     background:#222a3d;border:1px solid #2e3850;
     color:var(--tx);text-decoration:none;font-size:13px;font-weight:600}
   .key .sub:active{background:#31507e}
@@ -126,13 +127,13 @@
     .srow{font-size:21px;padding:11px 0;gap:14px}
     .deck{gap:12px}
     .deck h2{font-size:15px}
-    #grid{gap:12px;grid-template-columns:repeat(4,1fr)}
+    #grid{gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
     .key{border-radius:18px;gap:8px;border-bottom-width:4px}
     .key img.ic{width:56px;height:56px}
     .key .ic{font-size:44px}
     .key .lb{font-size:16px}
     .key .subs{gap:10px}
-    .key .sub{min-width:100px;height:40px;padding:0 10px;border-radius:12px;font-size:16px}
+    .key .sub{height:40px;padding:0 8px;border-radius:12px;font-size:16px}
     #dclk{font-size:260px}
     #ddate{font-size:34px}
     #dprem{font-size:22px;margin-top:16px}
