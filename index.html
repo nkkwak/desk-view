@@ -186,7 +186,9 @@
 <script>
 const $ = id => document.getElementById(id);
 const GIST_USER = "nkkwak";
-function gistId(){ const m = location.hash.match(/g=([0-9a-f]+)/i); return m ? m[1] : null; }
+function hashParam(k){ const m = location.hash.match(new RegExp(k + "=([A-Za-z0-9_\\-]+)")); return m ? m[1] : null; }
+function gistId(){ return hashParam("g"); }
+const CMD_ID = hashParam("c"), CMD_TOKEN = hashParam("t");
 const WD = ["일","월","화","수","목","금","토"];
 
 function tick(){
@@ -267,6 +269,44 @@ else if (!gistId()) {
     .then(r=>r.json()).then(renderButtons).catch(()=>{});
 }
 
+// PC 모드: 주소 #c=<명령gist>&t=<토큰> 이 있으면 버튼을 태블릿이 아니라 PC 에서 엶
+function toast(msg){
+  let el = document.getElementById("toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "toast";
+    el.style.cssText = "position:fixed;left:50%;bottom:40px;transform:translateX(-50%);" +
+      "background:#1f2a40;color:#e8ecf4;padding:10px 22px;border-radius:12px;" +
+      "font-size:15px;z-index:9;border:1px solid #2e3850;transition:opacity .4s";
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = "1";
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>{ el.style.opacity = "0"; }, 1800);
+}
+async function sendToPC(url){
+  try {
+    const r = await fetch(`https://api.github.com/gists/${CMD_ID}`, {
+      method: "PATCH",
+      headers: { "Authorization": `Bearer ${CMD_TOKEN}`,
+                 "Accept": "application/vnd.github+json" },
+      body: JSON.stringify({files: {"command.json":
+        {content: JSON.stringify({url: url, ts: Date.now()})}}})
+    });
+    toast(r.ok ? "PC로 전송됨" : `전송 실패 (${r.status})`);
+  } catch(e) { toast("전송 실패"); }
+}
+if (CMD_ID && CMD_TOKEN) {
+  document.querySelector(".deck h2").textContent = "Launcher → PC";
+  document.getElementById("grid").addEventListener("click", ev => {
+    const a = ev.target.closest("a");
+    if (!a) return;
+    ev.preventDefault();
+    sendToPC(a.href);
+  });
+}
+
 async function load(){
   if (window.EMBEDDED_DATA) {
     render(window.EMBEDDED_DATA);
@@ -296,12 +336,12 @@ wake();
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) wake(); });
 document.addEventListener("click", wake, {once:true});
 
-// 패널 인디케이터 + 현재 패널 기억(주소 # — Gist ID 유지)
+// 패널 인디케이터 + 현재 패널 기억(주소 # — 다른 파라미터 유지)
 document.getElementById("rail").addEventListener("scroll", ()=>{
   const p = Math.round(document.getElementById("rail").scrollLeft / innerWidth);
   document.querySelectorAll(".dots i").forEach((el,i)=>el.classList.toggle("on", i===p));
-  const gid = gistId();
-  try { history.replaceState(null, "", `#${gid ? `g=${gid}&` : ""}p${p}`); } catch(e) {}
+  const base = location.hash.replace(/^#/, "").replace(/&?p\d+$/, "");
+  try { history.replaceState(null, "", "#" + (base ? base + "&" : "") + "p" + p); } catch(e) {}
 });
 // 재읽기 후 보던 패널 복원
 const mp = location.hash.match(/p(\d)$/);
