@@ -72,9 +72,12 @@
   #updbar{position:fixed;right:14px;top:3px;display:flex;align-items:center;gap:8px;z-index:5}
   #upd{font-size:11px;color:var(--dim)}
   #rfbtn{width:30px;height:20px;border-radius:8px;border:1px solid var(--line);background:var(--card);
-    color:var(--tx);font-size:14px;line-height:1;padding:0;cursor:pointer}
+    color:var(--tx);font-size:14px;line-height:1;padding:0;cursor:pointer;
+    display:flex;align-items:center;justify-content:center}
   #rfbtn:active{background:#1b2131}
-  #rfbtn.spin{animation:rfspin 1s linear infinite;color:var(--acc)}
+  #rfbtn .rfic{display:inline-block;line-height:1}
+  #rfbtn.spin{color:var(--acc)}
+  #rfbtn.spin .rfic{animation:rfspin 1s linear infinite}
   @keyframes rfspin{to{transform:rotate(360deg)}}
 
   /* ---------- Panel 2 : deck(스트림덱형, 터치 조작 전제) ---------- */
@@ -193,7 +196,7 @@
   </section>
 </div>
 <div class="dots"><i class="on"></i><i></i><i></i></div>
-<div id="updbar"><span id="upd"></span><button id="rfbtn" type="button" aria-label="새로고침">⟳</button></div>
+<div id="updbar"><span id="upd"></span><button id="rfbtn" type="button" aria-label="새로고침"><span class="rfic">⟳</span></button></div>
 
 <script>
 const $ = id => document.getElementById(id);
