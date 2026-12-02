@@ -142,7 +142,8 @@
   .pbtn.send{background:var(--acc);color:#08101e;border-color:transparent;margin-left:auto}
   .preq.sent{opacity:.55}
   #seslist{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:8px}
-  .scard{padding:8px 10px;border-radius:12px;background:#1b2131;border-left:3px solid var(--kc,#334)}
+  .scard{padding:8px 10px;border-radius:12px;background:#1b2131;border-left:3px solid var(--kc,#334);cursor:pointer}
+  .scard:active{background:#232b3f}
   .scard.running{--kc:#7cb6ff}.scard.attn,.scard.remote{--kc:var(--warn)}.scard.done{--kc:var(--ok)}.scard.idle{--kc:#4b5368}
   .shead{display:flex;align-items:center;gap:8px}
   .shead .nses{flex:1;min-width:0}
@@ -316,6 +317,14 @@
             </div>
           </div>
           <div class="col">
+            <div class="card ntile" id="ntile" role="button">
+              <h3>Notifications · AI</h3>
+              <div class="ntrow">
+                <span class="ncount" id="ncount">0</span>
+                <span class="nsum" id="nsum">새 알림 없음</span>
+              </div>
+              <div class="nhint">아래로 넘겨 상세 확인 ⌄</div>
+            </div>
             <div class="card" style="flex:1">
               <h3 id="schedtitle">Schedule</h3>
               <div id="sched"></div>
@@ -729,12 +738,13 @@ function renderAI(){
       when = m < 1 ? "방금 시작" : m < 60 ? `${m}분째 진행` : `${Math.floor(m/60)}시간 ${m%60}분째 진행`;
     }
     const lines = [];
-    if (s.status === "running" && s.ai === "claude" && s.cur) lines.push(`<div class="sline cur"><i>지금</i><code>${esc(s.cur)}</code></div>`);
-    if (s.status === "running" && s.ai === "copilot" && s.steps) lines.push(`<div class="sline cur"><i>지금</i>응답 생성 중 · ${s.steps}단계 진행</div>`);
+    if (s.status === "attn" && s.ask) lines.push(`<div class="sline"><i>선택</i><b>${esc(s.ask)}</b></div>`);
+    if (s.status === "running" && s.cur) lines.push(`<div class="sline cur"><i>지금</i><code>${esc(s.cur)}</code></div>`);
+    else if (s.status === "running" && s.ai === "copilot" && s.steps) lines.push(`<div class="sline cur"><i>지금</i>응답 생성 중 · ${s.steps}단계 진행</div>`);
     if (s.status === "attn" && s.note) lines.push(`<div class="sline"><i>요청</i>${esc(s.note)}</div>`);
     if (s.last_q) lines.push(`<div class="sline"><i>질문</i>${esc(s.last_q)}</div>`);
     if (s.last_a && (s.status === "done" || s.status === "attn" || s.status === "idle")) lines.push(`<div class="sline"><i>답변</i>${esc(s.last_a)}</div>`);
-    return `<div class="scard ${esc(s.status)}">
+    return `<div class="scard ${esc(s.status)}" data-ai="${esc(s.ai)}" data-sid="${esc(s.sid)}" role="button">
       <div class="shead"><span class="nai ${esc(s.ai)}">${s.ai === "claude" ? "Claude" : "Copilot"}</span>
         <span class="nses">${esc(s.session)}</span>
         <span class="stat ${esc(s.status)}">${STAT_TXT[s.status] || s.status}</span></div>
@@ -742,6 +752,12 @@ function renderAI(){
   }).join("") || `<div class="nempty">최근 12시간 내 AI 세션 없음</div>`;
   renderTile();
 }
+$("seslist").addEventListener("click", async ev => {
+  const c = ev.target.closest(".scard");
+  if (!c || !c.dataset.sid) return;
+  const err = await sendCmd({action: "open_session", ai: c.dataset.ai, sid: c.dataset.sid}).catch(() => "net");
+  toast(err ? "PC 로 보내지 못함" : "PC 의 VS Code 에서 세션을 엶");
+});
 $("pendlist").addEventListener("click", async ev => {
   const b = ev.target.closest(".pbtn"); const card = ev.target.closest(".preq");
   if (!b || !card) return;
@@ -806,6 +822,7 @@ vrail.addEventListener("scroll", () => {
   try { localStorage.setItem("desk_vview", v); } catch(e) {}
 });
 document.querySelectorAll(".vdots i").forEach(el => el.addEventListener("click", () => showView(+el.dataset.v)));
+$("ntile").addEventListener("click", () => showView(1));
 try { const v = +localStorage.getItem("desk_vview") || 0; if (v) requestAnimationFrame(() => vrail.scrollTo({top: vrail.clientHeight * v})); } catch(e) {}
 
 // 화면 꺼짐 방지 (iOS Safari 16.4+)
