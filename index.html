@@ -23,16 +23,15 @@
             max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left))}
 
   /* ---------- Panel 1 : dashboard ---------- */
-  .dash{display:grid;grid-template-columns:1.1fr 2.5fr;grid-template-rows:100%;gap:10px;
-    transition:grid-template-columns .35s ease}
-  /* 아래(AI 상세) 뷰: 왼쪽을 좁은 시계 띠로 줄여 오른쪽을 넓게 씀 */
-  .dash.wide{grid-template-columns:.38fr 3.2fr}
-  .dash.wide .calcard{display:none}
-  .dash.wide .clockcard{flex:1;display:flex;flex-direction:column;justify-content:flex-start}
-  .dash.wide #clk{font-size:22px}
-  .dash.wide #clk small{display:block;font-size:14px}
-  .dash.wide #date{font-size:11px}
-  .vai{grid-template-columns:2fr 1fr}
+  .dash{display:grid;grid-template-columns:1.1fr 2.5fr;grid-template-rows:100%;gap:10px}
+  /* 아래(AI 상세) 뷰: 왼쪽 시계·달력 칸을 숨기고 전체 폭 사용 */
+  .dash.wide{grid-template-columns:1fr}
+  .dash.wide .leftcol{display:none}
+  .vview.vai{display:flex;flex-direction:column;gap:8px}
+  .vai .aicard{flex:1}
+  .aihead{flex:none;display:flex;align-items:baseline;gap:10px;padding:0 4px}
+  #mclk{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+  #mdate{font-size:13px;color:var(--dim)}
   /* 업무 뷰 알림 요약 타일 */
   .ntile{cursor:pointer}
   .ntile:active{background:#1b2131}
@@ -253,9 +252,9 @@
     .pbtn{min-height:44px;padding:8px 18px;font-size:16px;border-radius:12px}
     .srow2{padding:9px 12px;gap:12px}
     .stat{font-size:13px;padding:3px 10px}
-    .dash.wide #clk{font-size:32px}
-    .dash.wide #clk small{font-size:20px}
-    .dash.wide #date{font-size:15px}
+    #mclk{font-size:34px}
+    #mdate{font-size:18px}
+    .vview.vai{gap:12px}
     .ncount{min-width:68px;height:68px;font-size:36px;border-radius:18px}
     .nsum{font-size:17px}
     .nhint{font-size:14px;margin-top:10px}
@@ -331,22 +330,14 @@
             </div>
           </div>
         </div>
-        <!-- AI 상세 뷰 -->
+        <!-- AI 상세 뷰: 작은 시계 한 줄 + 세션 박스 전체 폭 -->
         <div class="vview vai" id="vai">
-          <div class="col">
-            <div class="card aicard" style="flex:1">
-              <h3>AI Sessions
-                <button id="rmbtn" type="button" class="rmbtn">원격 응답 끔</button></h3>
-              <div id="pendlist"></div>
-              <div id="seslist"><div class="nempty">표시할 세션 없음</div></div>
-            </div>
-          </div>
-          <div class="col">
-            <div class="card ncard" id="ncard" style="flex:1">
-              <h3>Notifications <span id="nbadge" class="nbadge" hidden></span>
-                <button id="nclear" type="button" class="nclear" hidden>모두 확인</button></h3>
-              <div id="nlist"><div class="nempty">새 알림 없음</div></div>
-            </div>
+          <div class="aihead"><span id="mclk">--:--</span><span id="mdate">-</span></div>
+          <div class="card aicard">
+            <h3>AI Sessions
+              <button id="rmbtn" type="button" class="rmbtn">원격 응답 끔</button></h3>
+            <div id="pendlist"></div>
+            <div id="seslist"><div class="nempty">표시할 세션 없음</div></div>
           </div>
         </div>
       </div>
@@ -385,6 +376,7 @@ function tick(){
   $("dclk").textContent = `${hh}:${mm}`;
   const d = `${n.getMonth()+1}월 ${n.getDate()}일 (${WD[n.getDay()]})`;
   $("date").textContent = d; $("ddate").textContent = d;
+  if ($("mclk")) { $("mclk").textContent = `${hh}:${mm}`; $("mdate").textContent = d; }
 }
 setInterval(tick, 1000); tick();
 
@@ -616,7 +608,7 @@ $("rfbtn").addEventListener("click", async () => {
 // ---------- AI 알림 ----------
 // PC 리스너가 notify.json 에 '처리 안 된' 알림만 올림. 세션에서 다시 응답하면 PC 가 지워서 여기서도 사라짐.
 const NSEEN_KEY = "desk_nseen", NDISM_KEY = "desk_ndismiss";
-let nEtag = null, nItems = [];
+let nEtag = null, nItems = [], curView = 0;
 const lsGet = k => { try { return new Set(JSON.parse(localStorage.getItem(k) || "[]")); } catch(e) { return new Set(); } };
 const lsSet = (k, s) => { try { localStorage.setItem(k, JSON.stringify([...s].slice(-300))); } catch(e) {} };
 const esc = s => String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -627,17 +619,15 @@ function renderNotify(fresh){
   const live = new Set(nItems.map(n => n.id));
   // PC 에서 사라진 알림은 '지움' 기록도 정리
   lsSet(NDISM_KEY, new Set([...dism].filter(id => live.has(id))));
-  const shown = nItems.filter(n => !dism.has(n.id)).sort((a,b) => b.ts - a.ts);
-  $("nlist").innerHTML = shown.map(n => `
-    <div class="nitem ${n.kind === "attn" ? "attn" : "done"}${fresh.has(n.id) ? " fresh" : ""}" data-id="${esc(n.id)}">
-      <span class="nai ${esc(n.ai)}">${n.ai === "claude" ? "Claude" : "Copilot"}</span>
-      <span class="nbody"><div class="nses">${esc(n.session)}</div><div class="nmsg">${esc(n.msg)}</div></span>
-      <span class="ntime">${hhmm(n.ts)}</span>
-    </div>`).join("") || `<div class="nempty">새 알림 없음</div>`;
-  $("nbadge").hidden = !shown.length;
-  $("nbadge").textContent = shown.length;
-  $("nclear").hidden = !shown.length;
+  // AI 화면을 보고 있으면 세션을 직접 확인한 것이므로 들어온 알림을 바로 확인 처리
+  if (curView === 1) { nItems.forEach(n => dism.add(n.id)); lsSet(NDISM_KEY, dism); }
+  const shown = nItems.filter(n => !dism.has(n.id));
   renderTile(shown.length);
+}
+// AI 화면으로 넘어오면 현재 알림을 모두 확인 처리(세션 카드에서 직접 확인)
+function ackAll(){
+  const d = lsGet(NDISM_KEY); nItems.forEach(n => d.add(n.id)); lsSet(NDISM_KEY, d);
+  renderTile(0);
 }
 
 // 업무 뷰 요약 타일: 알림 개수(10개 이상 9+) + AI 상태 요약. 누르면 아래 상세로 넘어감
@@ -701,16 +691,6 @@ async function pollNotify(){
     if (fresh.size) { fresh.forEach(id => seen.add(id)); lsSet(NSEEN_KEY, seen); }
   } catch(e) {}
 }
-$("nlist").addEventListener("click", ev => {
-  const it = ev.target.closest(".nitem");
-  if (!it) return;
-  const d = lsGet(NDISM_KEY); d.add(it.dataset.id); lsSet(NDISM_KEY, d);
-  renderNotify(new Set());
-});
-$("nclear").addEventListener("click", () => {
-  const d = lsGet(NDISM_KEY); nItems.forEach(n => d.add(n.id)); lsSet(NDISM_KEY, d);
-  renderNotify(new Set());
-});
 
 // ---------- AI 뷰: 세션 상태 · 원격 응답 ----------
 const STAT_TXT = {running: "진행 중", attn: "답변 필요", remote: "태블릿 응답 대기", done: "완료",
@@ -828,6 +808,8 @@ vrail.addEventListener("scroll", () => {
   const v = Math.round(vrail.scrollTop / vrail.clientHeight);
   document.querySelectorAll(".vdots i").forEach((el, i) => el.classList.toggle("on", i === v));
   $("dash").classList.toggle("wide", v === 1);
+  if (v === 1 && curView !== 1) ackAll();
+  curView = v;
   try { localStorage.setItem("desk_vview", v); } catch(e) {}
 });
 $("ntile").addEventListener("click", () => showView(1));
