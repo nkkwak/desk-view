@@ -348,6 +348,7 @@ async function sendCmd(obj){
   return r.ok ? null : r.status;
 }
 async function sendToPC(url){
+  toast("PC로 전송 중…");
   try {
     const err = await sendCmd({url});
     toast(err ? `전송 실패 (${err})` : "PC로 전송됨");
