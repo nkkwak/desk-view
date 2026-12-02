@@ -23,7 +23,26 @@
             max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left))}
 
   /* ---------- Panel 1 : dashboard ---------- */
-  .dash{display:grid;grid-template-columns:1.1fr 2.5fr;grid-template-rows:100%;gap:10px}
+  .dash{display:grid;grid-template-columns:1.1fr 2.5fr;grid-template-rows:100%;gap:10px;
+    transition:grid-template-columns .35s ease}
+  /* 아래(AI 상세) 뷰: 왼쪽을 좁은 시계 띠로 줄여 오른쪽을 넓게 씀 */
+  .dash.wide{grid-template-columns:.38fr 3.2fr}
+  .dash.wide .calcard{display:none}
+  .dash.wide .clockcard{flex:1;display:flex;flex-direction:column;justify-content:flex-start}
+  .dash.wide #clk{font-size:22px}
+  .dash.wide #clk small{display:block;font-size:14px}
+  .dash.wide #date{font-size:11px}
+  .vai{grid-template-columns:2fr 1fr}
+  /* 업무 뷰 알림 요약 타일 */
+  .ntile{cursor:pointer}
+  .ntile:active{background:#1b2131}
+  .ntrow{display:flex;align-items:center;gap:12px}
+  .ncount{min-width:46px;height:46px;padding:0 10px;border-radius:14px;display:flex;align-items:center;
+    justify-content:center;font-size:24px;font-weight:800;background:#262b38;color:var(--mut)}
+  .ncount.has{background:var(--warn);color:#1a1200}
+  .nsum{flex:1;min-width:0;font-size:13px;color:var(--dim);line-height:1.45}
+  .nsum b{color:var(--tx)}
+  .nhint{font-size:11px;color:var(--mut);margin-top:6px}
   /* 오른쪽 영역: 위아래로 넘기는 뷰(업무 / AI) */
   .vwrap{position:relative;min-width:0;min-height:0}
   #vrail{height:100%;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;
@@ -123,7 +142,16 @@
   .pbtn.deny{background:#4c1010;border-color:#ef4444;color:#fee2e2}
   .pbtn.send{background:var(--acc);color:#08101e;border-color:transparent;margin-left:auto}
   .preq.sent{opacity:.55}
-  #seslist{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:6px}
+  #seslist{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:8px}
+  .scard{padding:8px 10px;border-radius:12px;background:#1b2131;border-left:3px solid var(--kc,#334)}
+  .scard.running{--kc:#7cb6ff}.scard.attn,.scard.remote{--kc:var(--warn)}.scard.done{--kc:var(--ok)}.scard.idle{--kc:#4b5368}
+  .shead{display:flex;align-items:center;gap:8px}
+  .shead .nses{flex:1;min-width:0}
+  .smeta{font-size:11px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sline{font-size:12px;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sline i{font-style:normal;color:var(--mut);margin-right:4px}
+  .sline.cur{color:#7cb6ff}
+  .sline code{font-family:Consolas,monospace;font-size:11px;color:#d6deeb}
   .srow2{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#1b2131}
   .srow2 .nbody{flex:1;min-width:0}
   .stat{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
@@ -225,6 +253,17 @@
     .pbtn{min-height:44px;padding:8px 18px;font-size:16px;border-radius:12px}
     .srow2{padding:9px 12px;gap:12px}
     .stat{font-size:13px;padding:3px 10px}
+    .dash.wide #clk{font-size:32px}
+    .dash.wide #clk small{font-size:20px}
+    .dash.wide #date{font-size:15px}
+    .ncount{min-width:68px;height:68px;font-size:36px;border-radius:18px}
+    .nsum{font-size:17px}
+    .nhint{font-size:14px;margin-top:10px}
+    #seslist{gap:12px}
+    .scard{padding:12px 16px;border-radius:14px;border-left-width:4px}
+    .smeta{font-size:14px;margin-top:5px}
+    .sline{font-size:16px;margin-top:5px}
+    .sline code{font-size:15px}
     .wb b{font-size:14px}
     #adoline{font-size:19px}
     .srow{font-size:17px;padding:10px 0;gap:12px}
@@ -247,13 +286,13 @@
 </head>
 <body>
 <div id="rail">
-  <section class="panel dash">
-    <div class="col">
+  <section class="panel dash" id="dash">
+    <div class="col leftcol">
       <div class="card clockcard">
         <div id="clk">--:--<small>--</small></div>
         <div id="date">-</div>
       </div>
-      <div class="card" style="flex:1">
+      <div class="card calcard" style="flex:1">
         <h3 id="caltitle">Calendar</h3>
         <div id="cal"></div>
       </div>
@@ -262,26 +301,6 @@
       <div id="vrail">
         <!-- 업무 뷰 -->
         <div class="vview" id="vwork">
-          <div class="col">
-            <div class="card ncard" id="ncard" style="flex:1">
-              <h3>Notifications <span id="nbadge" class="nbadge" hidden></span>
-                <button id="nclear" type="button" class="nclear" hidden>모두 확인</button></h3>
-              <div id="nlist"><div class="nempty">새 알림 없음</div></div>
-            </div>
-            <div class="card">
-              <h3>ADO · <span id="iter">-</span></h3>
-              <div id="adoline">-</div>
-            </div>
-          </div>
-          <div class="col">
-            <div class="card" style="flex:1">
-              <h3 id="schedtitle">Schedule</h3>
-              <div id="sched"></div>
-            </div>
-          </div>
-        </div>
-        <!-- AI 뷰 -->
-        <div class="vview" id="vai">
           <div class="col">
             <div class="card" style="flex:1;display:flex;flex-direction:column">
               <h3>Copilot Usage · Today</h3>
@@ -292,13 +311,41 @@
                 <div class="week" id="week"></div>
               </div>
             </div>
+            <div class="card">
+              <h3>ADO · <span id="iter">-</span></h3>
+              <div id="adoline">-</div>
+            </div>
           </div>
+          <div class="col">
+            <div class="card ntile" id="ntile" role="button">
+              <h3>Notifications · AI</h3>
+              <div class="ntrow">
+                <span class="ncount" id="ncount">0</span>
+                <span class="nsum" id="nsum">새 알림 없음</span>
+              </div>
+              <div class="nhint">아래로 넘겨 상세 확인 ⌄</div>
+            </div>
+            <div class="card" style="flex:1">
+              <h3 id="schedtitle">Schedule</h3>
+              <div id="sched"></div>
+            </div>
+          </div>
+        </div>
+        <!-- AI 상세 뷰 -->
+        <div class="vview vai" id="vai">
           <div class="col">
             <div class="card aicard" style="flex:1">
               <h3>AI Sessions
                 <button id="rmbtn" type="button" class="rmbtn">원격 응답 끔</button></h3>
               <div id="pendlist"></div>
               <div id="seslist"><div class="nempty">표시할 세션 없음</div></div>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card ncard" id="ncard" style="flex:1">
+              <h3>Notifications <span id="nbadge" class="nbadge" hidden></span>
+                <button id="nclear" type="button" class="nclear" hidden>모두 확인</button></h3>
+              <div id="nlist"><div class="nempty">새 알림 없음</div></div>
             </div>
           </div>
         </div>
@@ -590,6 +637,26 @@ function renderNotify(fresh){
   $("nbadge").hidden = !shown.length;
   $("nbadge").textContent = shown.length;
   $("nclear").hidden = !shown.length;
+  renderTile(shown.length);
+}
+
+// 업무 뷰 요약 타일: 알림 개수(10개 이상 9+) + AI 상태 요약. 누르면 아래 상세로 넘어감
+function renderTile(n){
+  if (n === undefined) n = nItems.filter(x => !lsGet(NDISM_KEY).has(x.id)).length;
+  const c = $("ncount");
+  c.textContent = n > 9 ? "9+" : String(n);
+  c.classList.toggle("has", n > 0);
+  const ses = (NDOC && NDOC.sessions) || [];
+  const cnt = st => ses.filter(s => s.status === st).length;
+  const pend = ((NDOC && NDOC.pending) || []).length;
+  const parts = [];
+  if (pend) parts.push(`<b>응답 요청 ${pend}</b>`);
+  if (cnt("attn")) parts.push(`<b>답변 필요 ${cnt("attn")}</b>`);
+  if (cnt("running")) parts.push(`진행 중 ${cnt("running")}`);
+  if (cnt("done")) parts.push(`완료 ${cnt("done")}`);
+  if (cnt("idle")) parts.push(`멈춤 ${cnt("idle")}`);
+  $("nsum").innerHTML = (n ? `<b>새 알림 ${n > 9 ? "9+" : n}건</b>` : "새 알림 없음") +
+    (parts.length ? `<br>AI · ${parts.join(" · ")}` : "");
 }
 
 let NDOC = {items: [], sessions: [], pending: [], remote: {on: false, until: 0}};
@@ -680,12 +747,27 @@ function renderAI(){
       <div class="popts">${sent ? `<span class="pq">전송됨 · 반영 대기</span>` : `<button class="pbtn send" data-act="send">보내기</button>`}</div></div>`;
   }).join("");
 
-  $("seslist").innerHTML = (NDOC.sessions || []).map(s => `
-    <div class="srow2">
-      <span class="nai ${esc(s.ai)}">${s.ai === "claude" ? "Claude" : "Copilot"}</span>
-      <span class="nbody"><div class="nses">${esc(s.session)}</div><div class="nmsg">${ago(s.last)}</div></span>
-      <span class="stat ${esc(s.status)}">${STAT_TXT[s.status] || s.status}</span>
-    </div>`).join("") || `<div class="nempty">최근 12시간 내 AI 세션 없음</div>`;
+  $("seslist").innerHTML = (NDOC.sessions || []).map(s => {
+    const meta = [s.folder, s.model, s.turn != null ? `${s.turn + 1}번째 요청` : "",
+                  s.ai === "copilot" && s.prem ? `premium ${Math.round(s.prem)}` : ""].filter(Boolean).join(" · ");
+    let when = ago(s.last);
+    if (s.status === "running" && (s.turn_start || s.since)) {
+      const m = Math.floor((Date.now() - (s.turn_start || s.since)) / 60000);
+      when = m < 1 ? "방금 시작" : m < 60 ? `${m}분째 진행` : `${Math.floor(m/60)}시간 ${m%60}분째 진행`;
+    }
+    const lines = [];
+    if (s.status === "running" && s.ai === "claude" && s.cur) lines.push(`<div class="sline cur"><i>지금</i><code>${esc(s.cur)}</code></div>`);
+    if (s.status === "running" && s.ai === "copilot" && s.steps) lines.push(`<div class="sline cur"><i>지금</i>응답 생성 중 · ${s.steps}단계 진행</div>`);
+    if (s.status === "attn" && s.note) lines.push(`<div class="sline"><i>요청</i>${esc(s.note)}</div>`);
+    if (s.last_q) lines.push(`<div class="sline"><i>질문</i>${esc(s.last_q)}</div>`);
+    if (s.last_a && (s.status === "done" || s.status === "attn" || s.status === "idle")) lines.push(`<div class="sline"><i>답변</i>${esc(s.last_a)}</div>`);
+    return `<div class="scard ${esc(s.status)}">
+      <div class="shead"><span class="nai ${esc(s.ai)}">${s.ai === "claude" ? "Claude" : "Copilot"}</span>
+        <span class="nses">${esc(s.session)}</span>
+        <span class="stat ${esc(s.status)}">${STAT_TXT[s.status] || s.status}</span></div>
+      <div class="smeta">${esc(meta)}${meta ? " · " : ""}${when}</div>${lines.join("")}</div>`;
+  }).join("") || `<div class="nempty">최근 12시간 내 AI 세션 없음</div>`;
+  renderTile();
 }
 $("pendlist").addEventListener("click", async ev => {
   const b = ev.target.closest(".pbtn"); const card = ev.target.closest(".preq");
@@ -745,8 +827,10 @@ function showView(i){ vrail.scrollTo({top: vrail.clientHeight * i + (i ? 0 : 0),
 vrail.addEventListener("scroll", () => {
   const v = Math.round(vrail.scrollTop / vrail.clientHeight);
   document.querySelectorAll(".vdots i").forEach((el, i) => el.classList.toggle("on", i === v));
+  $("dash").classList.toggle("wide", v === 1);
   try { localStorage.setItem("desk_vview", v); } catch(e) {}
 });
+$("ntile").addEventListener("click", () => showView(1));
 document.querySelectorAll(".vdots i").forEach(el => el.addEventListener("click", () => showView(+el.dataset.v)));
 try { const v = +localStorage.getItem("desk_vview") || 0; if (v) requestAnimationFrame(() => vrail.scrollTo({top: vrail.clientHeight * v})); } catch(e) {}
 
