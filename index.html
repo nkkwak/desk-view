@@ -45,7 +45,7 @@
   /* 오른쪽 영역: 위아래로 넘기는 뷰(업무 / AI) */
   .vwrap{position:relative;min-width:0;min-height:0}
   #vrail{height:100%;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;
-    scrollbar-width:none;overscroll-behavior:contain}
+    scrollbar-width:none;overscroll-behavior-y:contain;overscroll-behavior-x:auto;touch-action:pan-x pan-y}
   #vrail::-webkit-scrollbar{display:none}
   .vview{height:100%;scroll-snap-align:start;scroll-snap-stop:always;
     display:grid;grid-template-columns:1.3fr 1.2fr;grid-template-rows:100%;gap:10px}
@@ -316,14 +316,6 @@
             </div>
           </div>
           <div class="col">
-            <div class="card ntile" id="ntile" role="button">
-              <h3>Notifications · AI</h3>
-              <div class="ntrow">
-                <span class="ncount" id="ncount">0</span>
-                <span class="nsum" id="nsum">새 알림 없음</span>
-              </div>
-              <div class="nhint">아래로 넘겨 상세 확인 ⌄</div>
-            </div>
             <div class="card" style="flex:1">
               <h3 id="schedtitle">Schedule</h3>
               <div id="sched"></div>
@@ -634,6 +626,7 @@ function ackAll(){
 function renderTile(n){
   if (n === undefined) n = nItems.filter(x => !lsGet(NDISM_KEY).has(x.id)).length;
   const c = $("ncount");
+  if (!c) return;
   c.textContent = n > 9 ? "9+" : String(n);
   c.classList.toggle("has", n > 0);
   const ses = (NDOC && NDOC.sessions) || [];
@@ -812,7 +805,6 @@ vrail.addEventListener("scroll", () => {
   curView = v;
   try { localStorage.setItem("desk_vview", v); } catch(e) {}
 });
-$("ntile").addEventListener("click", () => showView(1));
 document.querySelectorAll(".vdots i").forEach(el => el.addEventListener("click", () => showView(+el.dataset.v)));
 try { const v = +localStorage.getItem("desk_vview") || 0; if (v) requestAnimationFrame(() => vrail.scrollTo({top: vrail.clientHeight * v})); } catch(e) {}
 
