@@ -62,6 +62,33 @@
 
   #adoline{font-size:14px;line-height:1.55;overflow-wrap:break-word}
   #adoline b{color:var(--ok)}
+  .subsec{margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+  #models .mrow:nth-child(n+4){display:none}
+  .subsec h4{font-size:11px;font-weight:700;color:var(--dim);letter-spacing:.08em;
+    text-transform:uppercase;margin:0 0 4px}
+  /* 알림 카드 */
+  .ncard{max-height:46%;display:flex;flex-direction:column;min-height:0}
+  .ncard h3{display:flex;align-items:center;gap:6px}
+  .nbadge{background:var(--warn);color:#1a1200;border-radius:9px;padding:0 7px;font-size:11px;
+    letter-spacing:0}
+  .nclear{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:8px;
+    border:1px solid var(--line);background:#1b2131;color:var(--dim);text-transform:none;letter-spacing:0}
+  #nlist{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:6px}
+  .nitem{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:10px;
+    background:#1b2131;border-left:3px solid var(--kc,#64748b);cursor:pointer}
+  .nitem.attn{--kc:var(--warn)}
+  .nitem.done{--kc:var(--ok)}
+  .nitem.fresh{animation:nflash 1.2s ease-in-out 3}
+  @keyframes nflash{50%{background:#2a3550}}
+  .nai{flex:none;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;
+    background:#2a3550;color:var(--tx);margin-top:1px}
+  .nai.claude{background:#d97757;color:#1a0c06}
+  .nai.copilot{background:#6e40c9;color:#fff}
+  .nbody{flex:1;min-width:0}
+  .nses{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nmsg{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ntime{flex:none;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums;margin-top:2px}
+  .nempty{font-size:12px;color:var(--mut)}
   .srow{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);
     font-size:14px;align-items:baseline}
   .srow:last-child{border-bottom:0}
@@ -127,7 +154,19 @@
     .mname{width:190px}
     .mbar{height:9px}
     .mval{width:58px}
-    .week{height:110px;gap:10px}
+    .week{height:90px;gap:10px}
+    #models .mrow:nth-child(n+4){display:flex}
+    .subsec{padding-top:12px}
+    .subsec h4{font-size:15px;margin-bottom:8px}
+    .nbadge{font-size:14px;padding:1px 9px}
+    .nclear{font-size:14px;padding:5px 12px}
+    #nlist{gap:8px}
+    .nitem{padding:9px 12px;gap:12px}
+    .nai{font-size:13px;padding:3px 8px}
+    .nses{font-size:17px}
+    .nmsg{font-size:14px}
+    .ntime{font-size:13px}
+    .nempty{font-size:15px}
     .wb b{font-size:14px}
     #adoline{font-size:19px}
     .srow{font-size:17px;padding:10px 0;gap:12px}
@@ -162,20 +201,25 @@
       </div>
     </div>
     <div class="col">
-      <div class="card" style="flex:1">
+      <div class="card" style="flex:1;display:flex;flex-direction:column">
         <h3>Copilot Usage · Today</h3>
         <div id="prem">-<small>premium req</small></div>
         <div id="models"></div>
+        <div class="subsec">
+          <h4>Weekly Premium</h4>
+          <div class="week" id="week"></div>
+        </div>
       </div>
-      <div class="card">
-        <h3>Weekly Premium</h3>
-        <div class="week" id="week"></div>
-      </div>
-    </div>
-    <div class="col">
       <div class="card">
         <h3>ADO · <span id="iter">-</span></h3>
         <div id="adoline">-</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card ncard" id="ncard">
+        <h3>Notifications <span id="nbadge" class="nbadge" hidden></span>
+          <button id="nclear" type="button" class="nclear" hidden>모두 확인</button></h3>
+        <div id="nlist"><div class="nempty">새 알림 없음</div></div>
       </div>
       <div class="card" style="flex:1">
         <h3 id="schedtitle">Schedule</h3>
@@ -442,6 +486,75 @@ $("rfbtn").addEventListener("click", async () => {
     refreshing = false;
   }
 });
+
+// ---------- AI 알림 ----------
+// PC 리스너가 notify.json 에 '처리 안 된' 알림만 올림. 세션에서 다시 응답하면 PC 가 지워서 여기서도 사라짐.
+const NSEEN_KEY = "desk_nseen", NDISM_KEY = "desk_ndismiss";
+let nEtag = null, nItems = [];
+const lsGet = k => { try { return new Set(JSON.parse(localStorage.getItem(k) || "[]")); } catch(e) { return new Set(); } };
+const lsSet = (k, s) => { try { localStorage.setItem(k, JSON.stringify([...s].slice(-300))); } catch(e) {} };
+const esc = s => String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function hhmm(ts){ const d = new Date(ts); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+
+function renderNotify(fresh){
+  const dism = lsGet(NDISM_KEY);
+  const live = new Set(nItems.map(n => n.id));
+  // PC 에서 사라진 알림은 '지움' 기록도 정리
+  lsSet(NDISM_KEY, new Set([...dism].filter(id => live.has(id))));
+  const shown = nItems.filter(n => !dism.has(n.id)).sort((a,b) => b.ts - a.ts);
+  $("nlist").innerHTML = shown.map(n => `
+    <div class="nitem ${n.kind === "attn" ? "attn" : "done"}${fresh.has(n.id) ? " fresh" : ""}" data-id="${esc(n.id)}">
+      <span class="nai ${esc(n.ai)}">${n.ai === "claude" ? "Claude" : "Copilot"}</span>
+      <span class="nbody"><div class="nses">${esc(n.session)}</div><div class="nmsg">${esc(n.msg)}</div></span>
+      <span class="ntime">${hhmm(n.ts)}</span>
+    </div>`).join("") || `<div class="nempty">새 알림 없음</div>`;
+  $("nbadge").hidden = !shown.length;
+  $("nbadge").textContent = shown.length;
+  $("nclear").hidden = !shown.length;
+}
+
+async function pollNotify(){
+  try {
+    let items = null;
+    if (CMD_ID && CMD_TOKEN) {
+      const h = {"Authorization": `Bearer ${CMD_TOKEN}`, "Accept": "application/vnd.github+json"};
+      if (nEtag) h["If-None-Match"] = nEtag;
+      const r = await fetch(`https://api.github.com/gists/${CMD_ID}`, {cache: "no-store", headers: h});
+      if (r.status === 304) return;
+      if (!r.ok) return;
+      nEtag = r.headers.get("ETag");
+      const f = (await r.json()).files["notify.json"];
+      items = f ? (JSON.parse(f.content).items || []) : [];
+    } else if (!window.EMBEDDED_DATA) {
+      const r = await fetch(`notify.json?t=${Date.now()}`, {cache: "no-store"});
+      items = r.ok ? ((await r.json()).items || []) : [];
+    } else return;
+    const seen = lsGet(NSEEN_KEY);
+    const fresh = new Set(items.filter(n => !seen.has(n.id)).map(n => n.id));
+    nItems = items;
+    renderNotify(fresh);
+    if (fresh.size) {
+      const f = items.find(n => fresh.has(n.id));
+      toast(`${f.ai === "claude" ? "Claude" : "Copilot"} · ${f.msg}`);
+      try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch(e) {}
+      fresh.forEach(id => seen.add(id));
+      lsSet(NSEEN_KEY, seen);
+    }
+  } catch(e) {}
+}
+$("nlist").addEventListener("click", ev => {
+  const it = ev.target.closest(".nitem");
+  if (!it) return;
+  const d = lsGet(NDISM_KEY); d.add(it.dataset.id); lsSet(NDISM_KEY, d);
+  renderNotify(new Set());
+});
+$("nclear").addEventListener("click", () => {
+  const d = lsGet(NDISM_KEY); nItems.forEach(n => d.add(n.id)); lsSet(NDISM_KEY, d);
+  renderNotify(new Set());
+});
+pollNotify();
+setInterval(pollNotify, 10000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollNotify(); });
 
 // 화면 꺼짐 방지 (iOS Safari 16.4+)
 async function wake(){ try{ await navigator.wakeLock.request("screen"); }catch(e){} }
