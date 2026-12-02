@@ -19,7 +19,7 @@
     scroll-snap-type:x mandatory;scrollbar-width:none}
   #rail::-webkit-scrollbar{display:none}
   .panel{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;
-    padding:max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    padding:max(24px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
             max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left))}
 
   /* ---------- Panel 1 : dashboard ---------- */
@@ -69,7 +69,13 @@
   .srow .st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .srow .sloc{flex:none;max-width:38%;color:var(--mut);font-size:11px;text-align:right;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #upd{position:fixed;right:14px;bottom:8px;font-size:10px;color:var(--mut)}
+  #updbar{position:fixed;right:14px;top:3px;display:flex;align-items:center;gap:8px;z-index:5}
+  #upd{font-size:11px;color:var(--dim)}
+  #rfbtn{width:30px;height:20px;border-radius:8px;border:1px solid var(--line);background:var(--card);
+    color:var(--tx);font-size:14px;line-height:1;padding:0;cursor:pointer}
+  #rfbtn:active{background:#1b2131}
+  #rfbtn.spin{animation:rfspin 1s linear infinite;color:var(--acc)}
+  @keyframes rfspin{to{transform:rotate(360deg)}}
 
   /* ---------- Panel 2 : deck(스트림덱형, 터치 조작 전제) ---------- */
   .deck{display:flex;flex-direction:column;gap:10px}
@@ -101,7 +107,7 @@
 
   /* ---------- Galaxy Tab S7 FE (1280x800) 등 큰 화면 ---------- */
   @media (min-width:1000px){
-    .panel{padding:22px 26px}
+    .panel{padding:46px 26px 22px}
     .dash{gap:16px}
     .col{gap:16px}
     .card{border-radius:18px;padding:18px 22px}
@@ -133,7 +139,9 @@
     #dclk{font-size:260px}
     #ddate{font-size:34px}
     #dprem{font-size:22px;margin-top:16px}
-    #upd{font-size:13px;right:20px;bottom:12px}
+    #updbar{right:26px;top:6px;gap:12px}
+    #upd{font-size:14px}
+    #rfbtn{width:48px;height:34px;border-radius:10px;font-size:22px}
   }
 </style>
 </head>
@@ -185,7 +193,7 @@
   </section>
 </div>
 <div class="dots"><i class="on"></i><i></i><i></i></div>
-<div id="upd"></div>
+<div id="updbar"><span id="upd"></span><button id="rfbtn" type="button" aria-label="새로고침">⟳</button></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -326,16 +334,20 @@ function toast(msg){
   clearTimeout(el._t);
   el._t = setTimeout(()=>{ el.style.opacity = "0"; }, 1800);
 }
+async function sendCmd(obj){
+  const r = await fetch(`https://api.github.com/gists/${CMD_ID}`, {
+    method: "PATCH",
+    headers: { "Authorization": `Bearer ${CMD_TOKEN}`,
+               "Accept": "application/vnd.github+json" },
+    body: JSON.stringify({files: {"command.json":
+      {content: JSON.stringify({...obj, ts: Date.now()})}}})
+  });
+  return r.ok ? null : r.status;
+}
 async function sendToPC(url){
   try {
-    const r = await fetch(`https://api.github.com/gists/${CMD_ID}`, {
-      method: "PATCH",
-      headers: { "Authorization": `Bearer ${CMD_TOKEN}`,
-                 "Accept": "application/vnd.github+json" },
-      body: JSON.stringify({files: {"command.json":
-        {content: JSON.stringify({url: url, ts: Date.now()})}}})
-    });
-    toast(r.ok ? "PC로 전송됨" : `전송 실패 (${r.status})`);
+    const err = await sendCmd({url});
+    toast(err ? `전송 실패 (${err})` : "PC로 전송됨");
   } catch(e) { toast("전송 실패"); }
 }
 // 버튼 클릭 처리 — 원격 모드면 PC로 전송, 로컬 모드에서 경로 키는 안내만
@@ -357,28 +369,75 @@ if (CMD_ID && CMD_TOKEN) {
   document.querySelector(".deck h2").textContent = "Launcher → PC";
 }
 
+// 데이터 읽기 — 토큰이 있으면 GitHub API 로 읽어 캐시(최대 5분) 없이 최신본을 받음
+async function fetchData(){
+  const gid = gistId();
+  if (!gid) {
+    const r = await fetch(`data.json?t=${Date.now()}`, {cache:"no-store"});
+    return r.json();
+  }
+  if (CMD_TOKEN) {
+    const r = await fetch(`https://api.github.com/gists/${gid}`, {
+      cache: "no-store",
+      headers: {"Authorization": `Bearer ${CMD_TOKEN}`, "Accept": "application/vnd.github+json"}});
+    if (r.ok) {
+      const f = (await r.json()).files["data.json"];
+      if (!f.truncated) return JSON.parse(f.content);
+      return (await fetch(f.raw_url, {cache: "no-store"})).json();
+    }
+  }
+  const r = await fetch(`https://gist.githubusercontent.com/${GIST_USER}/${gid}/raw/data.json?t=${Date.now()}`,
+                        {cache:"no-store"});
+  return r.json();
+}
+
 async function load(){
   if (window.EMBEDDED_DATA) {
     render(window.EMBEDDED_DATA);
     $("upd").textContent = `updated ${window.EMBEDDED_DATA.updated} (OneDrive · 다시 열면 갱신)`;
-    return;
+    return null;
   }
-  const gid = gistId();
-  const url = gid
-    ? `https://gist.githubusercontent.com/${GIST_USER}/${gid}/raw/data.json`
-    : "data.json";
   try{
-    const r = await fetch(`${url}?t=${Date.now()}`, {cache:"no-store"});
-    const d = await r.json();
+    const d = await fetchData();
     render(d);
-    if (gid && d.buttons) renderButtons(d.buttons);
-  }catch(e){ $("upd").textContent = "update failed"; }
+    if (gistId() && d.buttons) renderButtons(d.buttons);
+    return d;
+  }catch(e){ $("upd").textContent = "update failed"; return null; }
 }
 load();
 if (!window.EMBEDDED_DATA) {
   setInterval(load, 5*60*1000);
   document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) load(); });
 }
+
+// 새로고침 버튼 — 원격 모드면 PC 에 즉시 재집계를 요청하고 새 데이터가 올 때까지 기다림
+let refreshing = false;
+$("rfbtn").addEventListener("click", async () => {
+  if (refreshing) return;
+  refreshing = true;
+  const btn = $("rfbtn");
+  btn.classList.add("spin");
+  try {
+    if (CMD_ID && CMD_TOKEN) {
+      const before = LAST_DATA ? LAST_DATA.updated : null;
+      const err = await sendCmd({action: "refresh"});
+      if (err) { toast(`갱신 요청 실패 (${err})`); return; }
+      toast("PC에서 최신 데이터 수집 중…");
+      for (let i = 0; i < 18; i++) {
+        await new Promise(res => setTimeout(res, 5000));
+        const d = await load();
+        if (d && d.updated !== before) { toast("최신 데이터 반영됨"); return; }
+      }
+      toast("PC 응답 없음 — PC가 켜져 있는지 확인");
+    } else {
+      await load();
+      toast("다시 불러옴");
+    }
+  } finally {
+    btn.classList.remove("spin");
+    refreshing = false;
+  }
+});
 
 // 화면 꺼짐 방지 (iOS Safari 16.4+)
 async function wake(){ try{ await navigator.wakeLock.request("screen"); }catch(e){} }
