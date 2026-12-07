@@ -83,9 +83,11 @@
   .mname{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
   .mbar{flex:1;min-width:30px;height:6px;background:#202637;border-radius:3px;overflow:hidden}
   .mbar i{display:block;height:100%;background:var(--acc);border-radius:3px}
-  .mval{width:36px;text-align:right;font-variant-numeric:tabular-nums}
+  .mval{width:44px;text-align:right;font-variant-numeric:tabular-nums}
+  .card h3 .est{float:right;font-size:11px;font-weight:500;letter-spacing:0;color:var(--mut);text-transform:none}
+  #usub{font-size:12px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
 
-  .week{display:flex;align-items:flex-end;gap:6px;height:56px;margin-top:4px}
+  .week{display:flex;align-items:flex-end;gap:6px;height:40px;margin-top:4px}
   .wb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end}
   .wb i{display:block;width:100%;background:#31507e;border-radius:3px 3px 0 0;min-height:2px}
   .wb.today i{background:var(--acc)}
@@ -226,7 +228,9 @@
     .mrow{font-size:18px;gap:12px;margin-top:13px}
     .mname{width:190px}
     .mbar{height:9px}
-    .mval{width:58px}
+    .mval{width:70px}
+    .card h3 .est{font-size:14px}
+    #usub{font-size:17px;margin-top:6px}
     .week{height:90px;gap:10px}
     #models .mrow:nth-child(n+4){display:flex}
     .subsec{padding-top:12px}
@@ -303,11 +307,12 @@
         <div class="vview" id="vwork">
           <div class="col">
             <div class="card" style="flex:1;display:flex;flex-direction:column">
-              <h3>Copilot Usage · Today</h3>
-              <div id="prem">-<small>premium req</small></div>
+              <h3>Claude Usage · Today<small class="est">API 단가 환산</small></h3>
+              <div id="prem">-</div>
+              <div id="usub"></div>
               <div id="models"></div>
               <div class="subsec">
-                <h4>Weekly Premium</h4>
+                <h4>Weekly ($)</h4>
                 <div class="week" id="week"></div>
               </div>
             </div>
@@ -435,17 +440,19 @@ function showSched(){
 function render(d){
   const u = d.usage;
   if(u){
-    $("prem").innerHTML = `${Math.round(u.today.premium)}<small>premium req</small>`;
-    $("dprem").textContent = `${Math.round(u.today.premium)} premium req today`;
-    const max = Math.max(...u.today.models.map(m=>m.premium), 1);
+    const usd = v => v >= 10 ? `$${Math.round(v).toLocaleString()}` : `$${v.toFixed(v >= 1 ? 1 : 2)}`;
+    $("prem").textContent = `$${u.today.cost.toFixed(1)}`;
+    $("usub").textContent = `질문 ${u.today.prompts.toLocaleString()} · 응답 ${u.today.calls.toLocaleString()}회`;
+    $("dprem").textContent = `$${Math.round(u.today.cost).toLocaleString()} today`;
+    const max = Math.max(...u.today.models.map(m=>m.cost), 0.01);
     $("models").innerHTML = u.today.models.slice(0,5).map(m=>
-      `<div class="mrow"><span class="mname">${m.model}</span>
-       <span class="mbar"><i style="width:${m.premium/max*100}%"></i></span>
-       <span class="mval">${Math.round(m.premium)}</span></div>`).join("");
-    const wmax = Math.max(...u.days.map(x=>x.premium), 1);
+      `<div class="mrow"><span class="mname">${String(m.name).replace(/[<>&"]/g, "")}</span>
+       <span class="mbar"><i style="width:${m.cost/max*100}%"></i></span>
+       <span class="mval">${usd(m.cost)}</span></div>`).join("");
+    const wmax = Math.max(...u.days.map(x=>x.cost), 0.01);
     $("week").innerHTML = u.days.map((x,i)=>
       `<span class="wb${i===u.days.length-1?" today":""}">
-       <i style="height:${Math.max(x.premium/wmax*100,3)}%"></i>
+       <i style="height:${Math.max(x.cost/wmax*100,3)}%"></i>
        <b>${+x.date.slice(8)}</b></span>`).join("");
   }
   if(d.ado && d.ado.iteration){
