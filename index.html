@@ -95,6 +95,17 @@
 
   #adoline{font-size:14px;line-height:1.55;overflow-wrap:break-word}
   #adoline b{color:var(--ok)}
+  #lims{margin-top:6px}
+  #lims .lhd{font-size:10px;color:var(--mut);letter-spacing:.04em;margin-top:4px}
+  .lrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;margin-top:5px;font-size:12px;font-variant-numeric:tabular-nums}
+  .lrow .mname{width:auto;flex:1}
+  .lrow .lpct{font-weight:700}
+  .lrow .lval{color:var(--dim);white-space:nowrap}
+  .lrow .lval small{color:var(--mut);font-size:11px;margin-left:4px}
+  .lrow .mbar{flex-basis:100%;height:4px;margin-top:3px}
+  .lrow .mbar i{background:var(--ok)}
+  .lrow.low .mbar i{background:var(--warn)}.lrow.crit .mbar i{background:#f87171}
+  #lims:not(:empty)~#models,#lims:not(:empty)~.subsec{display:none}
   .subsec{margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
   #models .mrow:nth-child(n+4){display:none}
   .subsec h4{font-size:11px;font-weight:700;color:var(--dim);letter-spacing:.08em;
@@ -233,6 +244,12 @@
     #usub{font-size:17px;margin-top:6px}
     .week{height:90px;gap:10px}
     #models .mrow:nth-child(n+4){display:flex}
+    #lims:not(:empty)~#models{display:block}
+    #lims:not(:empty)~.subsec{display:block}
+    #lims .lhd{font-size:13px;margin-top:8px}
+    .lrow{font-size:18px;gap:0 10px;margin-top:10px}
+    .lrow .mbar{height:8px;margin-top:6px}
+    .lrow .lval small{font-size:14px}
     .subsec{padding-top:12px}
     .subsec h4{font-size:15px;margin-bottom:8px}
     .nbadge{font-size:14px;padding:1px 9px}
@@ -310,6 +327,7 @@
               <h3>Claude Usage · Today<small class="est">API 단가 환산</small></h3>
               <div id="prem">-</div>
               <div id="usub"></div>
+              <div id="lims"></div>
               <div id="models"></div>
               <div class="subsec">
                 <h4>Weekly ($)</h4>
@@ -437,6 +455,36 @@ function showSched(){
     || `<div class="srow"><span style="color:var(--mut)">no schedule</span></div>`;
 }
 
+// 남은 한도: 남은 % = 100 - 사용 %, 초기화까지 남은 시간은 화면에서 1분마다 다시 계산
+var LIMS = null;
+function renderLimits(){
+  const box = $("lims");
+  if(!LIMS || !LIMS.limits || !LIMS.limits.length){ box.innerHTML = ""; return; }
+  const now = Date.now();
+  const left = ms => {
+    const m = Math.max(Math.round(ms/60000), 0), dd = Math.floor(m/1440), h = Math.floor(m%1440/60);
+    return dd ? `${dd}일 ${h}시간` : h ? `${h}시간 ${m%60}분` : `${m}분`;
+  };
+  const wk = "일월화수목금토";
+  const when = t => {
+    const k = new Date(t + 9*3600e3), hm = k.toISOString().slice(11,16);
+    return t - now < 86400e3 ? hm : `${wk[k.getUTCDay()]} ${hm}`;
+  };
+  const stale = LIMS.source !== "live" && LIMS.asOf
+    ? ` · ${new Date(LIMS.asOf + 9*3600e3).toISOString().slice(5,16).replace("T"," ")} 기준` : "";
+  box.innerHTML = `<div class="lhd">남은 한도 · 초기화까지${stale}</div>` + LIMS.limits.map(l=>{
+    const t = Date.parse(l.resetsAt), reset = !isNaN(t) && t <= now;
+    const rem = reset ? 100 : Math.max(0, 100 - (+l.used || 0));
+    const cls = rem < 5 ? " crit" : rem < 20 ? " low" : "";
+    const tail = isNaN(t) ? "" : reset ? "초기화됨" : `${left(t - now)} 뒤<small>${when(t)}</small>`;
+    return `<div class="lrow${cls}"><span class="mname">${String(l.name).replace(/[<>&"]/g, "")}
+      <span class="lpct">${Math.round(rem)}%</span> 남음</span>
+      <span class="lval">${tail}</span>
+      <span class="mbar"><i style="width:${rem}%"></i></span></div>`;
+  }).join("");
+}
+setInterval(renderLimits, 60000);
+
 function render(d){
   const u = d.usage;
   if(u){
@@ -455,6 +503,8 @@ function render(d){
        <i style="height:${Math.max(x.cost/wmax*100,3)}%"></i>
        <b>${+x.date.slice(8)}</b></span>`).join("");
   }
+  LIMS = d.limits || null;
+  renderLimits();
   if(d.ado && d.ado.iteration){
     $("iter").textContent = d.ado.iteration;
     const st = Object.entries(d.ado.byState).map(([s,n])=>`${s} ${n}`).join(" · ");
